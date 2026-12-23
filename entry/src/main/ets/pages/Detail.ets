@@ -96,6 +96,43 @@ struct Detail {
     ToastUtil.show(this.getUIContext(), `已标记为${doneText}`)
   }
 
+  private async editItem(): Promise<void> {
+    if (this.item === undefined) {
+      return
+    }
+    await this.getUIContext().getRouter().replaceUrl({
+      url: 'pages/Publish',
+      params: { itemId: this.item.id }
+    })
+  }
+
+  private async deleteItem(): Promise<void> {
+    if (this.item === undefined || !this.item.mine) {
+      return
+    }
+    try {
+      const result = await this.getUIContext().getPromptAction().showDialog({
+        title: '删除发布',
+        message: '删除后无法恢复，确定要删除这条信息吗？',
+        buttons: [
+          { text: '取消', color: '#666666' },
+          { text: '删除', color: '#FF0000' }
+        ]
+      })
+      if (result.index !== 1) {
+        return
+      }
+      const removed = await ItemStore.remove(this.item.id)
+      if (removed !== undefined) {
+        PhotoService.delete(removed.photoPath)
+      }
+      ToastUtil.show(this.getUIContext(), '已删除')
+      this.getUIContext().getRouter().back()
+    } catch (err) {
+      ToastUtil.show(this.getUIContext(), '删除失败，请重试')
+    }
+  }
+
   private itemTitle(item: LostItem): string {
     const title = `${item.color}${item.category}`.trim()
     return title.length > 0 ? title : '未分类物品'
@@ -120,6 +157,12 @@ struct Detail {
           Text('已完成')
             .fontSize(12)
             .fontColor(Color.Gray)
+            .margin({ left: 8 })
+        }
+        if (item.mine) {
+          Text('我发布的')
+            .fontSize(12)
+            .fontColor('#007DFF')
             .margin({ left: 8 })
         }
         if (item.status === 'matched') {
@@ -366,17 +409,37 @@ struct Detail {
                 .onClick(() => {
                   this.rematch()
                 })
-              Button(this.closeLabel(this.item))
-                .width('100%')
-                .enabled(!this.loading)
-                .onClick(() => {
-                  this.markClosed()
-                })
+              if (this.item.mine) {
+                Button(this.closeLabel(this.item))
+                  .width('100%')
+                  .enabled(!this.loading)
+                  .onClick(() => {
+                    this.markClosed()
+                  })
+              }
             } else {
               Text('该物品已标记为完成，不再参与匹配。')
                 .fontSize(13)
                 .fontColor(Color.Gray)
                 .width('100%')
+            }
+
+            if (this.item.mine) {
+              Row({ space: 10 }) {
+                Button('编辑')
+                  .layoutWeight(1)
+                  .enabled(!this.loading)
+                  .onClick(() => {
+                    this.editItem()
+                  })
+                Button('删除')
+                  .layoutWeight(1)
+                  .enabled(!this.loading)
+                  .onClick(() => {
+                    this.deleteItem()
+                  })
+              }
+              .width('100%')
             }
 
             if (this.source === 'llm' && !this.loading) {

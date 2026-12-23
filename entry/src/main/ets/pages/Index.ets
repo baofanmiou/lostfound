@@ -23,7 +23,7 @@ struct Index {
   private visibleItems(): LostItem[] {
     const filtered: LostItem[] = []
     for (const item of this.items) {
-      if (this.filter === 'all' || item.type === this.filter) {
+      if (this.filter === 'all' || (this.filter === 'mine' && item.mine) || item.type === this.filter) {
         filtered.push(item)
       }
     }
@@ -87,6 +87,12 @@ struct Index {
         Text(item.type === 'lost' ? '寻物' : '招领')
           .fontSize(14)
           .fontColor(item.type === 'lost' ? Color.Red : Color.Green)
+        if (item.mine) {
+          Text('我发布的')
+            .fontSize(12)
+            .fontColor('#007DFF')
+            .margin({ left: 8 })
+        }
         if (item.status === 'closed') {
           Text('已完成')
             .fontSize(12)
@@ -166,6 +172,7 @@ struct Index {
         this.FilterChip('全部', 'all')
         this.FilterChip('寻物', 'lost')
         this.FilterChip('招领', 'found')
+        this.FilterChip('我的', 'mine')
       }
       .width('100%')
       .padding({ left: 16, right: 16, bottom: 8 })

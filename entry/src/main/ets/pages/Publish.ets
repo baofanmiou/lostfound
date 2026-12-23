@@ -5,6 +5,10 @@ import { SettingsService } from '../service/SettingsService'
 import { PhotoService } from '../service/PhotoService'
 import { AgentService } from '../agent/AgentService'
 
+interface PublishParams {
+  itemId?: string
+}
+
 @Entry
 @Component
 struct Publish {
@@ -21,14 +25,25 @@ struct Publish {
   private originalText: string = ''
   private originalContact: string = ''
   private askField: string = ''
-  private published: boolean = false
+  private editingId: string = ''
+  private originalPhotoPath: string = ''
+  private saved: boolean = false
 
   aboutToAppear(): void {
     this.load()
   }
 
   aboutToDisappear(): void {
-    if (!this.published && !this.loading && this.photoPath.length > 0) {
+    if (this.saved || this.loading) {
+      return
+    }
+    if (this.editingId.length > 0) {
+      if (this.photoPath.length > 0 && this.photoPath !== this.originalPhotoPath) {
+        PhotoService.delete(this.photoPath)
+      }
+      return
+    }
+    if (this.photoPath.length > 0) {
       PhotoService.delete(this.photoPath)
     }
   }
@@ -38,6 +53,19 @@ struct Publish {
     await ItemStore.init(context)
     await SettingsService.init(context)
     this.aiEnabled = SettingsService.hasApiKey()
+    const params = this.getUIContext().getRouter().getParams() as PublishParams
+    if (params !== undefined && params.itemId !== undefined) {
+      const item = ItemStore.getById(params.itemId)
+      if (item === undefined) {
+        this.errorMsg = '要编辑的条目不存在'
+        return
+      }
+      this.editingId = item.id
+      this.originalPhotoPath = item.photoPath
+      this.photoPath = item.photoPath
+      this.inputText = item.description
+      this.contact = item.contact
+    }
   }
 
   private async onSubmit(): Promise<void> {
@@ -83,7 +111,9 @@ struct Publish {
     this.loading = true
     this.errorMsg = ''
     try {
-      const outcome = await AgentService.publish(text, contact, allowAsk, photoPath)
+      const outcome = this.editingId.length > 0
+        ? await AgentService.edit(this.editingId, text, contact, allowAsk, photoPath)
+        : await AgentService.publish(text, contact, allowAsk, photoPath)
       if (outcome.status === 'need_info') {
         this.question = outcome.question ?? ''
         this.askField = outcome.field ?? ''
@@ -92,10 +122,14 @@ struct Publish {
         return
       }
       if (outcome.item === undefined) {
-        this.errorMsg = '发布失败，请稍后重试'
+        this.errorMsg = '操作失败，请稍后重试'
         return
       }
-      this.published = true
+      if (this.editingId.length > 0 && this.originalPhotoPath.length > 0 &&
+        this.originalPhotoPath !== photoPath) {
+        PhotoService.delete(this.originalPhotoPath)
+      }
+      this.saved = true
       await this.getUIContext().getRouter().replaceUrl({
         url: 'pages/Detail',
         params: {
@@ -107,7 +141,7 @@ struct Publish {
         }
       })
     } catch (err) {
-      this.errorMsg = `发布失败：${String(err)}`
+      this.errorMsg = `操作失败：${String(err)}`
     } finally {
       this.loading = false
     }
@@ -125,7 +159,9 @@ struct Publish {
         const oldPath = this.photoPath
         this.photoPath = path
         if (oldPath.length > 0 && oldPath !== path) {
-          PhotoService.delete(oldPath)
+          if (this.editingId.length === 0 || oldPath !== this.originalPhotoPath) {
+            PhotoService.delete(oldPath)
+          }
         }
       }
     } catch (err) {
@@ -136,16 +172,21 @@ struct Publish {
   }
 
   private removePhoto(): void {
-    if (this.photoPath.length > 0) {
-      PhotoService.delete(this.photoPath)
-      this.photoPath = ''
+    if (this.photoPath.length === 0) {
+      return
     }
+    if (this.editingId.length > 0 && this.photoPath === this.originalPhotoPath) {
+      this.photoPath = ''
+      return
+    }
+    PhotoService.delete(this.photoPath)
+    this.photoPath = ''
   }
 
   build() {
     Column() {
       Row() {
-        Button('返回')
+        Button(this.editingId.length > 0 ? '取消' : '返回')
           .fontSize(14)
           .fontColor('#333333')
           .backgroundColor(Color.White)
@@ -155,7 +196,7 @@ struct Publish {
             this.getUIContext().getRouter().back()
           })
         Blank()
-        Text('发布寻物 / 招领')
+        Text(this.editingId.length > 0 ? '编辑发布' : '发布寻物 / 招领')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
         Blank()
@@ -276,7 +317,7 @@ struct Publish {
             .backgroundColor(Color.White)
             .borderRadius(12)
           } else {
-            Button(this.loading ? 'AI 正在分析…' : '发布并匹配')
+            Button(this.loading ? 'AI 正在分析…' : (this.editingId.length > 0 ? '保存修改并匹配' : '发布并匹配'))
               .width('100%')
               .enabled(!this.loading)
               .onClick(() => {
@@ -303,7 +344,7 @@ struct Publish {
               .width('100%')
           }
 
-          Text('发布后会自动进入匹配详情；发布前可能追问缺失的类别或地点。照片和文字会一起用于 AI 匹配。')
+          Text(this.editingId.length > 0 ? '保存后会重新运行 AI 匹配，并进入匹配详情。' : '发布后会自动进入匹配详情；发布前可能追问缺失的类别或地点。照片和文字会一起用于 AI 匹配。')
             .fontSize(12)
             .fontColor(Color.Gray)
             .width('100%')

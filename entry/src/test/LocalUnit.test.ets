@@ -16,7 +16,8 @@ function umbrellaQuery(): LostItem {
     imageSummary: '',
     contact: '',
     status: 'open',
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    mine: true
   }
 }
 
@@ -87,7 +88,8 @@ export default function localUnitTest() {
         imageSummary: '',
         contact: '',
         status: 'open',
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        mine: true
       }
       const results = FallbackMatcher.match(umbrellaQuery(), [pool[0], sameTypeItem])
       expect(results.length).assertEqual(0)

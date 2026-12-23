@@ -57,7 +57,8 @@ export class ItemStore {
       imageSummary: item.imageSummary ?? '',
       contact: item.contact ?? '',
       status: item.status === 'closed' ? 'closed' : (item.status === 'matched' ? 'matched' : 'open'),
-      createdAt: item.createdAt ?? Date.now()
+      createdAt: item.createdAt ?? Date.now(),
+      mine: item.mine ?? !item.id.startsWith('seed-')
     }
   }
 
@@ -91,6 +92,42 @@ export class ItemStore {
     await ItemStore.persist(next)
   }
 
+  static async update(item: LostItem): Promise<void> {
+    const next: LostItem[] = []
+    let found = false
+    for (const existing of ItemStore.items) {
+      if (existing.id === item.id) {
+        found = true
+        next.push(item)
+      } else {
+        next.push(existing)
+      }
+    }
+    if (found) {
+      ItemStore.items = next
+      AppStorage.setOrCreate<LostItem[]>('items', next)
+      await ItemStore.persist(next)
+    }
+  }
+
+  static async remove(id: string): Promise<LostItem | undefined> {
+    let removed: LostItem | undefined = undefined
+    const next: LostItem[] = []
+    for (const existing of ItemStore.items) {
+      if (existing.id === id) {
+        removed = existing
+      } else {
+        next.push(existing)
+      }
+    }
+    if (removed !== undefined) {
+      ItemStore.items = next
+      AppStorage.setOrCreate<LostItem[]>('items', next)
+      await ItemStore.persist(next)
+    }
+    return removed
+  }
+
   static async setStatus(id: string, status: ItemStatus): Promise<LostItem | undefined> {
     const next: LostItem[] = []
     let updated: LostItem | undefined = undefined
@@ -108,7 +145,8 @@ export class ItemStore {
           imageSummary: existing.imageSummary,
           contact: existing.contact,
           status: status,
-          createdAt: existing.createdAt
+          createdAt: existing.createdAt,
+          mine: existing.mine
         }
         updated = changed
         next.push(changed)

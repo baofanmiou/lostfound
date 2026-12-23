@@ -110,22 +110,78 @@ export class AgentService {
       imageSummary: intent.imageSummary,
       contact: cleanContact,
       status: 'open',
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      mine: true
     }
     await ItemStore.add(item)
 
     const steps: string[] = []
     steps.push(intent.source === 'llm' ? '意图识别：LLM 成功' : '意图识别：本地规则')
-    if (photoPath.length > 0) {
-      if (intent.visionUsed) {
-        steps.push('AI 识图：已结合图片完成识别')
-      } else if (SettingsService.hasApiKey()) {
-        steps.push('AI 识图：未成功，使用文字信息')
-      } else {
-        steps.push('AI 识图：未配置 API Key，使用文字信息')
+    AgentService.appendVisionStep(steps, intent, photoPath)
+    return await AgentService.runMatch(item, steps)
+  }
+
+  static async edit(itemId: string, text: string, contact: string, allowAsk: boolean,
+    photoPath: string): Promise<AgentOutcome> {
+    const existing = ItemStore.getById(itemId)
+    if (existing === undefined) {
+      throw new Error('要修改的条目不存在')
+    }
+    const cleanText = text.trim()
+    const cleanContact = contact.trim()
+    const intent = await AgentService.parseIntent(cleanText, photoPath)
+
+    if (allowAsk) {
+      if (intent.category.trim().length === 0) {
+        return {
+          status: 'need_info',
+          field: 'category',
+          question: AgentService.categoryQuestion(intent.type)
+        }
+      }
+      if (intent.location.trim().length === 0) {
+        return {
+          status: 'need_info',
+          field: 'location',
+          question: AgentService.locationQuestion(intent.type)
+        }
       }
     }
+
+    const item: LostItem = {
+      id: existing.id,
+      type: intent.type,
+      category: intent.category,
+      color: intent.color,
+      location: intent.location,
+      time: intent.time.length > 0 ? intent.time : (existing.time.length > 0 ? existing.time : '刚刚'),
+      description: cleanText,
+      photoPath: photoPath,
+      imageSummary: intent.imageSummary,
+      contact: cleanContact,
+      status: existing.status,
+      createdAt: existing.createdAt,
+      mine: existing.mine
+    }
+    await ItemStore.update(item)
+
+    const steps: string[] = []
+    steps.push(intent.source === 'llm' ? '意图识别：LLM 成功' : '意图识别：本地规则')
+    AgentService.appendVisionStep(steps, intent, photoPath)
     return await AgentService.runMatch(item, steps)
+  }
+
+  private static appendVisionStep(steps: string[], intent: AgentIntent, photoPath: string): void {
+    if (photoPath.length === 0) {
+      return
+    }
+    if (intent.visionUsed) {
+      steps.push('AI 识图：已结合图片完成识别')
+    } else if (SettingsService.hasApiKey()) {
+      steps.push('AI 识图：未成功，使用文字信息')
+    } else {
+      steps.push('AI 识图：未配置 API Key，使用文字信息')
+    }
   }
 
   static async matchItem(item: LostItem): Promise<AgentOutcome> {
@@ -381,7 +437,8 @@ export class AgentService {
       imageSummary: base.imageSummary,
       contact: '',
       status: 'open',
-      createdAt: base.createdAt
+      createdAt: base.createdAt,
+      mine: base.mine
     }
 
     const candidates = pool.filter(existing =>

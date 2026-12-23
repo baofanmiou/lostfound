@@ -14,6 +14,7 @@ export interface LostItem {
   contact: string
   status: ItemStatus
   createdAt: number
+  mine: boolean
 }
 
 export interface MatchResult {
@@ -37,7 +38,8 @@ export function createSeedItems(): LostItem[] {
       imageSummary: '',
       contact: '图书馆服务台',
       status: 'open',
-      createdAt: now - 60 * 60 * 1000
+      createdAt: now - 60 * 60 * 1000,
+      mine: false
     },
     {
       id: 'seed-2',
@@ -51,7 +53,8 @@ export function createSeedItems(): LostItem[] {
       imageSummary: '',
       contact: '食堂服务台',
       status: 'open',
-      createdAt: now - 2 * 60 * 60 * 1000
+      createdAt: now - 2 * 60 * 60 * 1000,
+      mine: false
     },
     {
       id: 'seed-3',
@@ -65,7 +68,8 @@ export function createSeedItems(): LostItem[] {
       imageSummary: '',
       contact: '教学楼值班室',
       status: 'open',
-      createdAt: now - 3 * 60 * 60 * 1000
+      createdAt: now - 3 * 60 * 60 * 1000,
+      mine: false
     },
     {
       id: 'seed-4',
@@ -79,7 +83,8 @@ export function createSeedItems(): LostItem[] {
       imageSummary: '',
       contact: '失主：138****1234',
       status: 'open',
-      createdAt: now - 4 * 60 * 60 * 1000
+      createdAt: now - 4 * 60 * 60 * 1000,
+      mine: false
     },
     {
       id: 'seed-5',
@@ -93,7 +98,8 @@ export function createSeedItems(): LostItem[] {
       imageSummary: '',
       contact: '失主：139****5678',
       status: 'open',
-      createdAt: now - 5 * 60 * 60 * 1000
+      createdAt: now - 5 * 60 * 60 * 1000,
+      mine: false
     }
   ]
 }
