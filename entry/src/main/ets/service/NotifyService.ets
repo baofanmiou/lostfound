@@ -7,18 +7,21 @@ export class NotifyService {
   static async requestPermission(context: common.UIAbilityContext): Promise<boolean> {
     try {
       const enabled: boolean = await notificationManager.isNotificationEnabled()
+      console.info(`[Notify] enabled before: ${enabled}`)
       if (enabled) {
         return true
       }
       await notificationManager.requestEnableNotification(context)
-      return await notificationManager.isNotificationEnabled()
+      const after: boolean = await notificationManager.isNotificationEnabled()
+      console.info(`[Notify] enabled after: ${after}`)
+      return after
     } catch (err) {
-      console.warn(`request notification permission failed: ${JSON.stringify(err)}`)
+      console.error(`[Notify] request permission failed: ${JSON.stringify(err)}`)
       return false
     }
   }
 
-  static async sendMatchNotification(title: string, text: string): Promise<void> {
+  static async sendMatchNotification(title: string, text: string): Promise<boolean> {
     try {
       const request: notificationManager.NotificationRequest = {
         id: NotifyService.notificationId++,
@@ -31,8 +34,11 @@ export class NotifyService {
         }
       }
       await notificationManager.publish(request)
+      console.info('[Notify] publish success')
+      return true
     } catch (err) {
-      console.warn(`publish notification failed: ${JSON.stringify(err)}`)
+      console.error(`[Notify] publish failed: ${JSON.stringify(err)}`)
+      return false
     }
   }
 
@@ -40,7 +46,7 @@ export class NotifyService {
     try {
       await notificationManager.cancelAll()
     } catch (err) {
-      console.warn(`cancel notification failed: ${JSON.stringify(err)}`)
+      console.warn(`[Notify] cancel failed: ${JSON.stringify(err)}`)
     }
   }
 }

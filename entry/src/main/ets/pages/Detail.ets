@@ -1,4 +1,5 @@
-import { router } from '@kit.ArkUI'
+import { router, promptAction } from '@kit.ArkUI'
+import { common } from '@kit.AbilityKit'
 import { LostItem, MatchResult } from '../model/LostItem'
 import { NotifyService } from '../service/NotifyService'
 
@@ -88,11 +89,18 @@ struct Detail {
 
         Button('发送匹配提醒')
           .width('100%')
-          .onClick(() => {
-            NotifyService.sendMatchNotification(
+          .onClick(async () => {
+            const context = getContext(this) as common.UIAbilityContext
+            const ok: boolean = await NotifyService.requestPermission(context)
+            if (!ok) {
+              promptAction.showToast({ message: '通知权限未开启，请在系统设置中允许通知' })
+              return
+            }
+            const sent: boolean = await NotifyService.sendMatchNotification(
               '寻物匹配提醒',
               `找到 ${this.results.length} 条可能匹配，请查看详情`
             )
+            promptAction.showToast({ message: sent ? '提醒已发送' : '发送失败' })
           })
       } else {
         Text('暂无匹配结果')
