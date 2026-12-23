@@ -7,6 +7,9 @@ export interface LostItem {
   category: string
   color: string
   location: string
+  latitude: number
+  longitude: number
+  locatedAddress: string
   time: string
   description: string
   photoPath: string
@@ -32,6 +35,9 @@ export function createSeedItems(): LostItem[] {
       category: '雨伞',
       color: '黑色',
       location: '图书馆',
+      latitude: 0,
+      longitude: 0,
+      locatedAddress: '',
       time: '昨天',
       description: '图书馆三楼捡到一把黑色长柄雨伞',
       photoPath: '',
@@ -47,6 +53,9 @@ export function createSeedItems(): LostItem[] {
       category: '证件',
       color: '蓝色',
       location: '食堂',
+      latitude: 0,
+      longitude: 0,
+      locatedAddress: '',
       time: '今天中午',
       description: '食堂二楼捡到一张蓝色校园卡',
       photoPath: '',
@@ -62,6 +71,9 @@ export function createSeedItems(): LostItem[] {
       category: '电子产品',
       color: '白色',
       location: '教学楼',
+      latitude: 0,
+      longitude: 0,
+      locatedAddress: '',
       time: '今天上午',
       description: '教学楼 A 座捡到白色充电宝一个',
       photoPath: '',
@@ -77,6 +89,9 @@ export function createSeedItems(): LostItem[] {
       category: '钥匙',
       color: '银色',
       location: '小区门口',
+      latitude: 0,
+      longitude: 0,
+      locatedAddress: '',
       time: '昨天晚上',
       description: '小区门口丢了一串银色钥匙，挂着小熊挂件',
       photoPath: '',
@@ -92,6 +107,9 @@ export function createSeedItems(): LostItem[] {
       category: '耳机',
       color: '黑色',
       location: '体育馆',
+      latitude: 0,
+      longitude: 0,
+      locatedAddress: '',
       time: '今天下午',
       description: '体育馆看台丢了黑色无线耳机充电盒',
       photoPath: '',

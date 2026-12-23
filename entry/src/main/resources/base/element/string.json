@@ -27,6 +27,10 @@
     {
       "name": "PublishFormAbility_desc",
       "value": "寻物快速发布卡片"
+    },
+    {
+      "name": "location_reason",
+      "value": "用于在发布失物招领时记录发布地点的大致位置"
     }
   ]
 }

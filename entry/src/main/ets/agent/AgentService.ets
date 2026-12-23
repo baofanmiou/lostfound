@@ -7,6 +7,7 @@ import { LlmClient } from './LlmClient'
 import { ItemStore } from '../data/ItemStore'
 import { SettingsService } from '../service/SettingsService'
 import { PhotoService } from '../service/PhotoService'
+import { LocationInfo } from '../service/LocationService'
 import { Constants } from '../common/Constants'
 import { LostItem, MatchResult } from '../model/LostItem'
 
@@ -76,10 +77,11 @@ export class AgentService {
     '请直接调用工具，不要输出大段解释。'
 
   static async publish(text: string, contact: string, allowAsk: boolean,
-    photoPath: string): Promise<AgentOutcome> {
+    photoPath: string, location: LocationInfo | undefined): Promise<AgentOutcome> {
     const cleanText = text.trim()
     const cleanContact = contact.trim()
-    const intent = await AgentService.parseIntent(cleanText, photoPath)
+    const locationHint = location === undefined ? '' : location.address
+    const intent = await AgentService.parseIntent(cleanText, photoPath, locationHint)
 
     if (allowAsk) {
       if (intent.category.trim().length === 0) {
@@ -104,6 +106,9 @@ export class AgentService {
       category: intent.category,
       color: intent.color,
       location: intent.location,
+      latitude: location === undefined ? 0 : location.latitude,
+      longitude: location === undefined ? 0 : location.longitude,
+      locatedAddress: location === undefined ? '' : location.address,
       time: intent.time.length > 0 ? intent.time : '刚刚',
       description: cleanText,
       photoPath: photoPath,
@@ -122,14 +127,15 @@ export class AgentService {
   }
 
   static async edit(itemId: string, text: string, contact: string, allowAsk: boolean,
-    photoPath: string): Promise<AgentOutcome> {
+    photoPath: string, location: LocationInfo | undefined): Promise<AgentOutcome> {
     const existing = ItemStore.getById(itemId)
     if (existing === undefined) {
       throw new Error('要修改的条目不存在')
     }
     const cleanText = text.trim()
     const cleanContact = contact.trim()
-    const intent = await AgentService.parseIntent(cleanText, photoPath)
+    const locationHint = location === undefined ? '' : location.address
+    const intent = await AgentService.parseIntent(cleanText, photoPath, locationHint)
 
     if (allowAsk) {
       if (intent.category.trim().length === 0) {
@@ -154,6 +160,9 @@ export class AgentService {
       category: intent.category,
       color: intent.color,
       location: intent.location,
+      latitude: location === undefined ? 0 : location.latitude,
+      longitude: location === undefined ? 0 : location.longitude,
+      locatedAddress: location === undefined ? '' : location.address,
       time: intent.time.length > 0 ? intent.time : (existing.time.length > 0 ? existing.time : '刚刚'),
       description: cleanText,
       photoPath: photoPath,
@@ -189,8 +198,12 @@ export class AgentService {
     return await AgentService.runMatch(item, steps)
   }
 
-  private static async parseIntent(text: string, photoPath: string): Promise<AgentIntent> {
+  private static async parseIntent(text: string, photoPath: string,
+    locationHint: string): Promise<AgentIntent> {
     const local = IntentAgent.parse(text)
+    if (local.location.length === 0 && locationHint.trim().length > 0) {
+      local.location = locationHint.trim()
+    }
     if (!SettingsService.hasApiKey()) {
       return local
     }
@@ -431,6 +444,9 @@ export class AgentService {
       category: category,
       color: color,
       location: location,
+      latitude: base.latitude,
+      longitude: base.longitude,
+      locatedAddress: base.locatedAddress,
       time: base.time,
       description: AgentService.buildSearchDescription(base, keyword),
       photoPath: base.photoPath,
@@ -523,6 +539,7 @@ export class AgentService {
       `类别：${item.category.length > 0 ? item.category : '未知'}\n` +
       `颜色：${item.color.length > 0 ? item.color : '未知'}\n` +
       `地点：${item.location.length > 0 ? item.location : '未知'}\n` +
+      `大致位置：${item.locatedAddress.length > 0 ? item.locatedAddress : '未记录'}\n` +
       `时间：${item.time.length > 0 ? item.time : '未知'}\n` +
       `描述：${item.description}\n` +
       `识图摘要：${item.imageSummary.length > 0 ? item.imageSummary : '无'}\n` +

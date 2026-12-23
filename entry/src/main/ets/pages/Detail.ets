@@ -6,6 +6,7 @@ import { ItemStore } from '../data/ItemStore'
 import { SettingsService } from '../service/SettingsService'
 import { AgentService } from '../agent/AgentService'
 import { PhotoService } from '../service/PhotoService'
+import { LocationService } from '../service/LocationService'
 
 interface DetailParams {
   itemId?: string
@@ -151,6 +152,16 @@ struct Detail {
     return item.category.length > 0 ? item.category.substring(0, 1) : '寻'
   }
 
+  private locatedText(item: LostItem): string {
+    if (item.locatedAddress.length > 0) {
+      return item.locatedAddress
+    }
+    if (item.latitude !== 0 || item.longitude !== 0) {
+      return LocationService.formatCoordinates(item.latitude, item.longitude)
+    }
+    return ''
+  }
+
   @Builder
   ItemSummary(item: LostItem) {
     Column({ space: 12 }) {
@@ -228,6 +239,21 @@ struct Detail {
           .fontColor($r('app.color.text_secondary'))
       }
       .width('100%')
+
+      if (this.locatedText(item).length > 0) {
+        Row({ space: 6 }) {
+          SymbolGlyph($r('sys.symbol.pin'))
+            .fontSize($r('app.float.font_body'))
+            .fontColor([$r('app.color.brand')])
+          Text(`大致位置：${this.locatedText(item)}`)
+            .fontSize($r('app.float.font_body'))
+            .fontColor($r('app.color.text_secondary'))
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+        }
+        .width('100%')
+      }
 
       Row({ space: 6 }) {
         SymbolGlyph($r('sys.symbol.clock'))

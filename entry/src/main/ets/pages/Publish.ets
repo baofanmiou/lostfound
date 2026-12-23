@@ -4,6 +4,7 @@ import { ItemStore } from '../data/ItemStore'
 import { SettingsService } from '../service/SettingsService'
 import { PhotoService } from '../service/PhotoService'
 import { AgentService } from '../agent/AgentService'
+import { LocationInfo, LocationService } from '../service/LocationService'
 
 interface PublishParams {
   itemId?: string
@@ -22,6 +23,10 @@ struct Publish {
   @State aiEnabled: boolean = false
   @State photoPath: string = ''
   @State pickingPhoto: boolean = false
+  @State locatedAddress: string = ''
+  @State latitude: number = 0
+  @State longitude: number = 0
+  @State locating: boolean = false
   private originalText: string = ''
   private originalContact: string = ''
   private askField: string = ''
@@ -65,6 +70,9 @@ struct Publish {
       this.photoPath = item.photoPath
       this.inputText = item.description
       this.contact = item.contact
+      this.locatedAddress = item.locatedAddress
+      this.latitude = item.latitude
+      this.longitude = item.longitude
     }
   }
 
@@ -110,10 +118,13 @@ struct Publish {
     photoPath: string): Promise<void> {
     this.loading = true
     this.errorMsg = ''
+    const location: LocationInfo | undefined = this.locatedAddress.length > 0
+      ? { latitude: this.latitude, longitude: this.longitude, address: this.locatedAddress }
+      : undefined
     try {
       const outcome = this.editingId.length > 0
-        ? await AgentService.edit(this.editingId, text, contact, allowAsk, photoPath)
-        : await AgentService.publish(text, contact, allowAsk, photoPath)
+        ? await AgentService.edit(this.editingId, text, contact, allowAsk, photoPath, location)
+        : await AgentService.publish(text, contact, allowAsk, photoPath, location)
       if (outcome.status === 'need_info') {
         this.question = outcome.question ?? ''
         this.askField = outcome.field ?? ''
@@ -181,6 +192,40 @@ struct Publish {
     }
     PhotoService.delete(this.photoPath)
     this.photoPath = ''
+  }
+
+  private async locate(): Promise<void> {
+    if (this.locating || this.loading) {
+      return
+    }
+    this.locating = true
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext
+      const granted = await LocationService.requestPermission(context)
+      if (!granted) {
+        ToastUtil.show(this.getUIContext(), '未获得定位权限，可以在描述里写地点')
+        return
+      }
+      const result = await LocationService.getApproximateLocation()
+      this.latitude = result.latitude
+      this.longitude = result.longitude
+      this.locatedAddress = result.address.length > 0
+        ? result.address
+        : LocationService.formatCoordinates(result.latitude, result.longitude)
+    } catch (err) {
+      ToastUtil.show(this.getUIContext(), '定位失败，请检查定位服务是否开启')
+    } finally {
+      this.locating = false
+    }
+  }
+
+  private clearLocation(): void {
+    if (this.loading || this.locating) {
+      return
+    }
+    this.locatedAddress = ''
+    this.latitude = 0
+    this.longitude = 0
   }
 
   @Builder
@@ -346,6 +391,82 @@ struct Publish {
               .onChange((value: string) => {
                 this.contact = value
               })
+          }
+          .width('100%')
+          .padding($r('app.float.card_padding'))
+          .backgroundColor($r('app.color.surface'))
+          .borderRadius($r('app.float.radius_card'))
+          .border({ width: 1, color: $r('app.color.border') })
+
+          Column({ space: 10 }) {
+            this.CardTitle('大致位置（选填）', '记录发布时所在位置，方便在详情里查看')
+            if (this.locatedAddress.length > 0) {
+              Row({ space: 8 }) {
+                SymbolGlyph($r('sys.symbol.pin'))
+                  .fontSize($r('app.float.font_body'))
+                  .fontColor([$r('app.color.brand')])
+                Column({ space: 2 }) {
+                  Text(this.locatedAddress)
+                    .fontSize($r('app.float.font_body'))
+                    .fontColor($r('app.color.text_primary'))
+                    .maxLines(2)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .width('100%')
+                  Text(LocationService.formatCoordinates(this.latitude, this.longitude))
+                    .fontSize($r('app.float.font_micro'))
+                    .fontColor($r('app.color.text_tertiary'))
+                    .width('100%')
+                }
+                .layoutWeight(1)
+                .alignItems(HorizontalAlign.Start)
+
+                Row({ space: 4 }) {
+                  SymbolGlyph($r('sys.symbol.trash'))
+                    .fontSize($r('app.float.font_body'))
+                    .fontColor([$r('app.color.danger')])
+                  Text('清除')
+                    .fontSize($r('app.float.font_caption'))
+                    .fontColor($r('app.color.danger'))
+                }
+                .onClick(() => {
+                  this.clearLocation()
+                })
+              }
+              .width('100%')
+
+              Row({ space: 6 }) {
+                SymbolGlyph($r('sys.symbol.pin'))
+                  .fontSize($r('app.float.font_body'))
+                  .fontColor([$r('app.color.brand')])
+                Text('重新定位')
+                  .fontSize($r('app.float.font_caption'))
+                  .fontColor($r('app.color.brand'))
+              }
+              .onClick(() => {
+                this.locate()
+              })
+            } else {
+              Column({ space: 6 }) {
+                SymbolGlyph($r('sys.symbol.pin'))
+                  .fontSize(28)
+                  .fontColor([$r('app.color.brand')])
+                Text(this.locating ? '正在定位…' : '获取当前位置')
+                  .fontSize($r('app.float.font_body'))
+                  .fontColor($r('app.color.brand'))
+                Text('使用系统定位，记录大致位置')
+                  .fontSize($r('app.float.font_micro'))
+                  .fontColor($r('app.color.text_tertiary'))
+              }
+              .width('100%')
+              .height(96)
+              .justifyContent(FlexAlign.Center)
+              .backgroundColor($r('app.color.surface_alt'))
+              .border({ width: 1, color: $r('app.color.border'), style: BorderStyle.Dashed })
+              .borderRadius($r('app.float.radius_image'))
+              .onClick(() => {
+                this.locate()
+              })
+            }
           }
           .width('100%')
           .padding($r('app.float.card_padding'))
