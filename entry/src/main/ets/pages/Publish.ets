@@ -1,4 +1,4 @@
-import { common } from '@kit.AbilityKit'
+import { common, Want } from '@kit.AbilityKit'
 import { ToastUtil } from '../common/ToastUtil'
 import { ItemStore } from '../data/ItemStore'
 import { SettingsService } from '../service/SettingsService'
@@ -213,9 +213,24 @@ struct Publish {
         ? result.address
         : LocationService.formatCoordinates(result.latitude, result.longitude)
     } catch (err) {
-      ToastUtil.show(this.getUIContext(), '定位失败，请检查定位服务是否开启')
+      const message = err instanceof Error ? err.message : String(err)
+      ToastUtil.show(this.getUIContext(), message.length > 0 ? `定位失败：${message}` : '定位失败，请检查定位服务是否开启')
     } finally {
       this.locating = false
+    }
+  }
+
+  private async openLocationSettings(): Promise<void> {
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext
+      const want: Want = {
+        bundleName: 'com.huawei.hmos.settings',
+        abilityName: 'com.huawei.hmos.settings.MainAbility',
+        uri: 'location_manager_settings'
+      }
+      await context.startAbility(want)
+    } catch (err) {
+      ToastUtil.show(this.getUIContext(), '无法打开定位设置')
     }
   }
 
@@ -467,6 +482,18 @@ struct Publish {
                 this.locate()
               })
             }
+
+            Row({ space: 4 }) {
+              SymbolGlyph($r('sys.symbol.gearshape'))
+                .fontSize($r('app.float.font_micro'))
+                .fontColor([$r('app.color.brand')])
+              Text('打开定位设置')
+                .fontSize($r('app.float.font_micro'))
+                .fontColor($r('app.color.brand'))
+            }
+            .onClick(() => {
+              this.openLocationSettings()
+            })
           }
           .width('100%')
           .padding($r('app.float.card_padding'))
