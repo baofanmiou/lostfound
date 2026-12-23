@@ -2,7 +2,111 @@
   "color": [
     {
       "name": "start_window_background",
+      "value": "#F3F6FB"
+    },
+    {
+      "name": "page_bg",
+      "value": "#F3F6FB"
+    },
+    {
+      "name": "surface",
       "value": "#FFFFFF"
+    },
+    {
+      "name": "surface_alt",
+      "value": "#F8FAFD"
+    },
+    {
+      "name": "white",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "black",
+      "value": "#000000"
+    },
+    {
+      "name": "text_primary",
+      "value": "#1A1D24"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#6B7280"
+    },
+    {
+      "name": "text_tertiary",
+      "value": "#98A2B3"
+    },
+    {
+      "name": "border",
+      "value": "#E6EAF2"
+    },
+    {
+      "name": "border_strong",
+      "value": "#D5DAE3"
+    },
+    {
+      "name": "brand",
+      "value": "#0A59F7"
+    },
+    {
+      "name": "brand_soft",
+      "value": "#EAF1FF"
+    },
+    {
+      "name": "brand_soft_2",
+      "value": "#DCE8FF"
+    },
+    {
+      "name": "lost",
+      "value": "#E5484D"
+    },
+    {
+      "name": "lost_soft",
+      "value": "#FDECEC"
+    },
+    {
+      "name": "found",
+      "value": "#12A150"
+    },
+    {
+      "name": "found_soft",
+      "value": "#E8F7EF"
+    },
+    {
+      "name": "ai",
+      "value": "#6E56CF"
+    },
+    {
+      "name": "ai_soft",
+      "value": "#F0ECFF"
+    },
+    {
+      "name": "warning",
+      "value": "#D97706"
+    },
+    {
+      "name": "warning_soft",
+      "value": "#FFF4E5"
+    },
+    {
+      "name": "danger",
+      "value": "#E5484D"
+    },
+    {
+      "name": "danger_soft",
+      "value": "#FDECEC"
+    },
+    {
+      "name": "skeleton",
+      "value": "#E9EDF4"
+    },
+    {
+      "name": "shadow",
+      "value": "#140A59F7"
+    },
+    {
+      "name": "overlay",
+      "value": "#99000000"
     }
   ]
 }

@@ -12,27 +12,33 @@ struct PublishCard {
       Column() {
         Column({ space: 4 }) {
           Text('寻物')
-            .fontSize(24)
+            .fontSize($r('app.float.font_hero'))
             .fontWeight(FontWeight.Bold)
-            .fontColor('#1A1A1A')
+            .fontColor($r('app.color.brand'))
           Text('校园失物招领')
-            .fontSize(12)
-            .fontColor('#666666')
+            .fontSize($r('app.float.font_caption'))
+            .fontColor($r('app.color.text_secondary'))
         }
         .alignItems(HorizontalAlign.Start)
 
-        Text('点击快速发布 →')
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#007DFF')
-          .width('100%')
-          .textAlign(TextAlign.Start)
+        Row({ space: 4 }) {
+          Text('快速发布')
+            .fontSize($r('app.float.font_body'))
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.white'))
+          Text('→')
+            .fontSize($r('app.float.font_body'))
+            .fontColor($r('app.color.white'))
+        }
+        .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+        .backgroundColor($r('app.color.brand'))
+        .borderRadius($r('app.float.radius_pill'))
       }
       .width('100%')
       .height('100%')
-      .padding(16)
+      .padding($r('app.float.space_lg'))
       .justifyContent(FlexAlign.SpaceBetween)
-      .backgroundColor('#FFFFFF')
+      .backgroundColor($r('app.color.brand_soft'))
     }
   }
 }
