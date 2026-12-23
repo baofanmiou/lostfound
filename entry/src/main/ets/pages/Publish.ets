@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit'
+import { ToastUtil } from '../common/ToastUtil'
 import { ItemStore } from '../data/ItemStore'
 import { SettingsService } from '../service/SettingsService'
 import { AgentService } from '../agent/AgentService'
@@ -34,7 +35,7 @@ struct Publish {
       return
     }
     if (this.inputText.trim().length === 0) {
-      this.getUIContext().getPromptAction().showToast({ message: '请先描述一下物品' })
+      ToastUtil.show(this.getUIContext(), '请先描述一下物品')
       return
     }
     this.originalText = this.inputText.trim()

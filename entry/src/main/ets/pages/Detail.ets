@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit'
+import { ToastUtil } from '../common/ToastUtil'
 import { LostItem, MatchResult } from '../model/LostItem'
 import { AgentSource } from '../agent/AgentTypes'
 import { ItemStore } from '../data/ItemStore'
@@ -85,14 +86,14 @@ struct Detail {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext
     const granted: boolean = await NotifyService.requestPermission(context)
     if (!granted) {
-      this.getUIContext().getPromptAction().showToast({ message: '通知权限未开启，请在系统设置中允许通知' })
+      ToastUtil.show(this.getUIContext(), '通知权限未开启，请在系统设置中允许通知')
       return
     }
     const sent: boolean = await NotifyService.sendMatchNotification(
       '寻物匹配提醒',
       `找到 ${this.results.length} 条可能匹配，请查看详情`
     )
-    this.getUIContext().getPromptAction().showToast({ message: sent ? '提醒已发送' : '发送失败' })
+    ToastUtil.show(this.getUIContext(), sent ? '提醒已发送' : '发送失败')
   }
 
   private async markClosed(): Promise<void> {
@@ -102,11 +103,11 @@ struct Detail {
     const doneText = this.item.type === 'lost' ? '已找回' : '已归还'
     const updated = await ItemStore.setStatus(this.item.id, 'closed')
     if (updated === undefined) {
-      this.getUIContext().getPromptAction().showToast({ message: '标记失败，请重试' })
+      ToastUtil.show(this.getUIContext(), '标记失败，请重试')
       return
     }
     this.item = updated
-    this.getUIContext().getPromptAction().showToast({ message: `已标记为${doneText}` })
+    ToastUtil.show(this.getUIContext(), `已标记为${doneText}`)
   }
 
   private itemTitle(item: LostItem): string {

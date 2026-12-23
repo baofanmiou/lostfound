@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit'
+import { ToastUtil } from '../common/ToastUtil'
 import { SettingsService } from '../service/SettingsService'
 import { LlmClient } from '../agent/LlmClient'
 import { Constants } from '../common/Constants'
@@ -38,7 +39,7 @@ struct Settings {
       this.endpoint = SettingsService.getEndpoint()
       this.model = SettingsService.getModel()
       this.status = SettingsService.hasApiKey() ? '当前模式：AI 匹配' : '当前模式：本地规则匹配'
-      this.getUIContext().getPromptAction().showToast({ message: '已保存' })
+      ToastUtil.show(this.getUIContext(), '已保存')
     } catch (err) {
       this.errorMsg = `保存失败：${String(err)}`
     }
@@ -49,7 +50,7 @@ struct Settings {
       return
     }
     if (this.apiKey.trim().length === 0) {
-      this.getUIContext().getPromptAction().showToast({ message: '请先填写 API Key' })
+      ToastUtil.show(this.getUIContext(), '请先填写 API Key')
       return
     }
     this.testing = true
@@ -58,11 +59,11 @@ struct Settings {
       await SettingsService.save(this.apiKey, this.endpoint, this.model)
       const reply = await LlmClient.testConnection()
       this.status = `连接成功：${reply}`
-      this.getUIContext().getPromptAction().showToast({ message: '连接成功' })
+      ToastUtil.show(this.getUIContext(), '连接成功')
     } catch (err) {
       this.status = '连接失败，请检查 API Key、接口地址和网络。'
       this.errorMsg = `连接失败：${String(err)}`
-      this.getUIContext().getPromptAction().showToast({ message: '连接失败' })
+      ToastUtil.show(this.getUIContext(), '连接失败')
     } finally {
       this.testing = false
     }
