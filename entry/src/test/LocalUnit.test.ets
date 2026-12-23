@@ -12,6 +12,8 @@ function umbrellaQuery(): LostItem {
     location: '图书馆',
     time: '昨天',
     description: '昨天在图书馆丢了一把黑色雨伞',
+    photoPath: '',
+    imageSummary: '',
     contact: '',
     status: 'open',
     createdAt: Date.now()
@@ -57,6 +59,19 @@ export default function localUnitTest() {
       expect(results[0].item.id).assertEqual('seed-1')
     })
 
+    it('usesImageSummaryForOfflineMatch', 0, () => {
+      const query = umbrellaQuery()
+      query.category = ''
+      query.color = ''
+      query.location = ''
+      query.time = ''
+      query.description = ''
+      query.imageSummary = '黑色雨伞'
+      const results = FallbackMatcher.match(query, createSeedItems())
+      expect(results.length > 0).assertTrue()
+      expect(results[0].item.id).assertEqual('seed-1')
+    })
+
     it('skipsSameTypeAndClosed', 0, () => {
       const pool = createSeedItems()
       pool[0].status = 'closed'
@@ -68,6 +83,8 @@ export default function localUnitTest() {
         location: '图书馆',
         time: '昨天',
         description: '自己丢的黑色雨伞',
+        photoPath: '',
+        imageSummary: '',
         contact: '',
         status: 'open',
         createdAt: Date.now()

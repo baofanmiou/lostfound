@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit'
 import { ToastUtil } from '../common/ToastUtil'
 import { ItemStore } from '../data/ItemStore'
 import { SettingsService } from '../service/SettingsService'
+import { PhotoService } from '../service/PhotoService'
 import { AgentService } from '../agent/AgentService'
 
 @Entry
@@ -15,12 +16,21 @@ struct Publish {
   @State followUp: string = ''
   @State asking: boolean = false
   @State aiEnabled: boolean = false
+  @State photoPath: string = ''
+  @State pickingPhoto: boolean = false
   private originalText: string = ''
   private originalContact: string = ''
   private askField: string = ''
+  private published: boolean = false
 
   aboutToAppear(): void {
     this.load()
+  }
+
+  aboutToDisappear(): void {
+    if (!this.published && !this.loading && this.photoPath.length > 0) {
+      PhotoService.delete(this.photoPath)
+    }
   }
 
   private async load(): Promise<void> {
@@ -43,7 +53,7 @@ struct Publish {
     this.asking = false
     this.question = ''
     this.followUp = ''
-    await this.runAgent(this.originalText, this.originalContact, true)
+    await this.runAgent(this.originalText, this.originalContact, true, this.photoPath)
   }
 
   private async onContinue(): Promise<void> {
@@ -53,11 +63,11 @@ struct Publish {
     const answer = this.followUp.trim()
     this.asking = false
     if (answer.length === 0) {
-      await this.runAgent(this.originalText, this.originalContact, false)
+      await this.runAgent(this.originalText, this.originalContact, false, this.photoPath)
       return
     }
     this.originalText = `${this.originalText}，${answer}`
-    await this.runAgent(this.originalText, this.originalContact, false)
+    await this.runAgent(this.originalText, this.originalContact, false, this.photoPath)
   }
 
   private async onSkip(): Promise<void> {
@@ -65,14 +75,15 @@ struct Publish {
       return
     }
     this.asking = false
-    await this.runAgent(this.originalText, this.originalContact, false)
+    await this.runAgent(this.originalText, this.originalContact, false, this.photoPath)
   }
 
-  private async runAgent(text: string, contact: string, allowAsk: boolean): Promise<void> {
+  private async runAgent(text: string, contact: string, allowAsk: boolean,
+    photoPath: string): Promise<void> {
     this.loading = true
     this.errorMsg = ''
     try {
-      const outcome = await AgentService.publish(text, contact, allowAsk)
+      const outcome = await AgentService.publish(text, contact, allowAsk, photoPath)
       if (outcome.status === 'need_info') {
         this.question = outcome.question ?? ''
         this.askField = outcome.field ?? ''
@@ -84,6 +95,7 @@ struct Publish {
         this.errorMsg = '发布失败，请稍后重试'
         return
       }
+      this.published = true
       await this.getUIContext().getRouter().replaceUrl({
         url: 'pages/Detail',
         params: {
@@ -98,6 +110,35 @@ struct Publish {
       this.errorMsg = `发布失败：${String(err)}`
     } finally {
       this.loading = false
+    }
+  }
+
+  private async pickPhoto(): Promise<void> {
+    if (this.pickingPhoto || this.loading) {
+      return
+    }
+    this.pickingPhoto = true
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext
+      const path = await PhotoService.pickAndSave(context)
+      if (path.length > 0) {
+        const oldPath = this.photoPath
+        this.photoPath = path
+        if (oldPath.length > 0 && oldPath !== path) {
+          PhotoService.delete(oldPath)
+        }
+      }
+    } catch (err) {
+      ToastUtil.show(this.getUIContext(), '选择照片失败，请重试')
+    } finally {
+      this.pickingPhoto = false
+    }
+  }
+
+  private removePhoto(): void {
+    if (this.photoPath.length > 0) {
+      PhotoService.delete(this.photoPath)
+      this.photoPath = ''
     }
   }
 
@@ -140,6 +181,53 @@ struct Publish {
               this.inputText = value
             })
 
+          Text('照片（选填）')
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .width('100%')
+
+          if (this.photoPath.length > 0) {
+            Image(PhotoService.toImageUri(this.photoPath))
+              .width('100%')
+              .height(180)
+              .objectFit(ImageFit.Cover)
+              .borderRadius(10)
+            Row({ space: 10 }) {
+              Button('更换照片')
+                .layoutWeight(1)
+                .enabled(!this.pickingPhoto && !this.loading)
+                .onClick(() => {
+                  this.pickPhoto()
+                })
+              Button('移除照片')
+                .layoutWeight(1)
+                .enabled(!this.pickingPhoto && !this.loading)
+                .onClick(() => {
+                  this.removePhoto()
+                })
+            }
+            .width('100%')
+          } else {
+            Button(this.pickingPhoto ? '正在选择…' : '选择照片')
+              .width('100%')
+              .enabled(!this.pickingPhoto && !this.loading)
+              .onClick(() => {
+                this.pickPhoto()
+              })
+          }
+
+          if (!this.aiEnabled) {
+            Text('当前未配置 API Key，将使用本地规则匹配；照片会正常保存但不进行识图。可在“设置”中配置后使用 AI 匹配。')
+              .fontSize(12)
+              .fontColor('#C77700')
+              .width('100%')
+          } else if (this.photoPath.length > 0) {
+            Text('AI 会结合照片和文字识别物品，再进行匹配。')
+              .fontSize(12)
+              .fontColor('#007DFF')
+              .width('100%')
+          }
+
           Text('联系方式（选填）')
             .fontSize(15)
             .fontWeight(FontWeight.Medium)
@@ -153,13 +241,6 @@ struct Publish {
             .onChange((value: string) => {
               this.contact = value
             })
-
-          if (!this.aiEnabled) {
-            Text('当前未配置 API Key，将使用本地规则匹配。可在“设置”中配置后使用 AI 匹配。')
-              .fontSize(12)
-              .fontColor('#C77700')
-              .width('100%')
-          }
 
           if (this.asking) {
             Column({ space: 10 }) {
@@ -208,7 +289,7 @@ struct Publish {
               LoadingProgress()
                 .width(22)
                 .height(22)
-              Text('AI 正在识别意图并检索候选…')
+              Text('AI 正在识别图片/意图并检索候选…')
                 .fontSize(13)
                 .fontColor(Color.Gray)
             }
@@ -222,7 +303,7 @@ struct Publish {
               .width('100%')
           }
 
-          Text('发布后会自动进入匹配详情；发布前可能追问缺失的类别或地点。')
+          Text('发布后会自动进入匹配详情；发布前可能追问缺失的类别或地点。照片和文字会一起用于 AI 匹配。')
             .fontSize(12)
             .fontColor(Color.Gray)
             .width('100%')

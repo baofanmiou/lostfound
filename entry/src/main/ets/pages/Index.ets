@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit'
 import { LostItem } from '../model/LostItem'
 import { ItemStore } from '../data/ItemStore'
+import { PhotoService } from '../service/PhotoService'
 
 @Entry
 @Component
@@ -103,6 +104,14 @@ struct Index {
         .fontSize(18)
         .fontWeight(FontWeight.Medium)
         .width('100%')
+
+      if (item.photoPath.length > 0) {
+        Image(PhotoService.toImageUri(item.photoPath))
+          .width('100%')
+          .height(140)
+          .objectFit(ImageFit.Cover)
+          .borderRadius(8)
+      }
 
       Text(`${item.location.length > 0 ? item.location + ' · ' : ''}${item.description}`)
         .fontSize(14)

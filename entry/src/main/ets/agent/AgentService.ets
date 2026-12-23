@@ -1,11 +1,12 @@
 import { util } from '@kit.ArkTS'
 import { hilog } from '@kit.PerformanceAnalysisKit'
-import { AgentIntent, AgentOutcome, ChatMessage, ToolCall, ToolDef } from './AgentTypes'
+import { AgentIntent, AgentOutcome, ChatMessage, ContentPart, ToolCall, ToolDef } from './AgentTypes'
 import { IntentAgent } from './IntentAgent'
 import { FallbackMatcher } from './FallbackMatcher'
 import { LlmClient } from './LlmClient'
 import { ItemStore } from '../data/ItemStore'
 import { SettingsService } from '../service/SettingsService'
+import { PhotoService } from '../service/PhotoService'
 import { Constants } from '../common/Constants'
 import { LostItem, MatchResult } from '../model/LostItem'
 
@@ -18,6 +19,7 @@ interface IntentJson {
   color?: string
   location?: string
   time?: string
+  imageSummary?: string
 }
 
 interface SearchArgs {
@@ -45,6 +47,7 @@ interface ToolCandidate {
   location: string
   time: string
   description: string
+  imageSummary: string
   contact: string
   score: number
   reason: string
@@ -52,14 +55,15 @@ interface ToolCandidate {
 
 export class AgentService {
   private static readonly INTENT_PROMPT: string =
-    '你是校园失物招领应用的意图识别助手。请从用户的一句话中提取结构化信息，只输出一个 JSON 对象，不要输出 Markdown 或解释。\n' +
+    '你是校园失物招领应用的意图识别助手。请从用户的一句话和可选图片中提取结构化信息，只输出一个 JSON 对象，不要输出 Markdown 或解释。\n' +
     'JSON 字段：\n' +
     'type: "lost" 表示用户丢失物品，"found" 表示用户捡到/拾到物品；\n' +
     'category: 物品类别，例如 雨伞、证件、钥匙、耳机、电子产品、水杯、书包、钱包，不确定则为空字符串；\n' +
     'color: 颜色，未提及则为空字符串；\n' +
     'location: 地点，未提及则为空字符串；\n' +
-    'time: 时间，未提及则为空字符串。\n' +
-    '描述中出现“捡到、拾到、招领”时，type 必须是 found。'
+    'time: 时间，未提及则为空字符串；\n' +
+    'imageSummary: 如果用户提供了图片，用一句简短中文描述图片中识别到的物品（类别、颜色、可见文字等）；没有图片则为空字符串。\n' +
+    '如果提供了图片，请结合图片判断类别和颜色；描述中出现“捡到、拾到、招领”时，type 必须是 found。'
 
   private static readonly MATCH_PROMPT: string =
     '你是校园失物招领匹配 Agent。用户发布了一条失物或招领信息，你需要从本地候选中找出最可能对应的物品。\n' +
@@ -71,10 +75,11 @@ export class AgentService {
     '5. 每个 match 的 reason 用简短中文说明为什么匹配。\n' +
     '请直接调用工具，不要输出大段解释。'
 
-  static async publish(text: string, contact: string, allowAsk: boolean): Promise<AgentOutcome> {
+  static async publish(text: string, contact: string, allowAsk: boolean,
+    photoPath: string): Promise<AgentOutcome> {
     const cleanText = text.trim()
     const cleanContact = contact.trim()
-    const intent = await AgentService.parseIntent(cleanText)
+    const intent = await AgentService.parseIntent(cleanText, photoPath)
 
     if (allowAsk) {
       if (intent.category.trim().length === 0) {
@@ -101,6 +106,8 @@ export class AgentService {
       location: intent.location,
       time: intent.time.length > 0 ? intent.time : '刚刚',
       description: cleanText,
+      photoPath: photoPath,
+      imageSummary: intent.imageSummary,
       contact: cleanContact,
       status: 'open',
       createdAt: Date.now()
@@ -109,6 +116,15 @@ export class AgentService {
 
     const steps: string[] = []
     steps.push(intent.source === 'llm' ? '意图识别：LLM 成功' : '意图识别：本地规则')
+    if (photoPath.length > 0) {
+      if (intent.visionUsed) {
+        steps.push('AI 识图：已结合图片完成识别')
+      } else if (SettingsService.hasApiKey()) {
+        steps.push('AI 识图：未成功，使用文字信息')
+      } else {
+        steps.push('AI 识图：未配置 API Key，使用文字信息')
+      }
+    }
     return await AgentService.runMatch(item, steps)
   }
 
@@ -117,41 +133,75 @@ export class AgentService {
     return await AgentService.runMatch(item, steps)
   }
 
-  private static async parseIntent(text: string): Promise<AgentIntent> {
+  private static async parseIntent(text: string, photoPath: string): Promise<AgentIntent> {
     const local = IntentAgent.parse(text)
     if (!SettingsService.hasApiKey()) {
       return local
+    }
+    if (photoPath.length > 0) {
+      try {
+        const base64 = await PhotoService.readBase64(photoPath)
+        if (base64.length > 0) {
+          const userContent: ContentPart[] = [
+            { type: 'text', text: text },
+            {
+              type: 'image_url',
+              image_url: {
+                url: `data:image/jpeg;base64,${base64}`,
+                detail: 'low'
+              }
+            }
+          ]
+          const response = await LlmClient.chat([
+            { role: 'system', content: AgentService.INTENT_PROMPT },
+            { role: 'user', content: userContent }
+          ])
+          const parsed = AgentService.parseIntentJson(LlmClient.messageText(response))
+          if (parsed !== undefined) {
+            return AgentService.toIntent(parsed, local, text, true)
+          }
+        }
+      } catch (err) {
+        hilog.warn(DOMAIN, TAG, 'vision intent failed, retry text-only: %{public}s', String(err))
+      }
     }
     try {
       const response = await LlmClient.chat([
         { role: 'system', content: AgentService.INTENT_PROMPT },
         { role: 'user', content: text }
       ])
-      const parsed = AgentService.parseIntentJson(response.content ?? '')
+      const parsed = AgentService.parseIntentJson(LlmClient.messageText(response))
       if (parsed === undefined) {
         return local
       }
-      const rawType = (parsed.type ?? '').trim().toLowerCase()
-      let type = local.type
-      if (rawType === 'found' || rawType.includes('found') || rawType.includes('捡') ||
-        rawType.includes('拾') || rawType.includes('招领')) {
-        type = 'found'
-      } else if (rawType === 'lost' || rawType.includes('lost') || rawType.includes('丢') ||
-        rawType.includes('失')) {
-        type = 'lost'
-      }
-      return {
-        type: type,
-        category: AgentService.pick(IntentAgent.normalizeCategory(parsed.category ?? ''), local.category),
-        color: AgentService.pick(IntentAgent.normalizeColor(parsed.color ?? ''), local.color),
-        location: AgentService.pick((parsed.location ?? '').trim(), local.location),
-        time: AgentService.pick((parsed.time ?? '').trim(), local.time),
-        description: text,
-        source: 'llm'
-      }
+      return AgentService.toIntent(parsed, local, text, false)
     } catch (err) {
       hilog.warn(DOMAIN, TAG, 'intent llm failed, fallback to local: %{public}s', String(err))
       return local
+    }
+  }
+
+  private static toIntent(parsed: IntentJson, local: AgentIntent, text: string,
+    visionUsed: boolean): AgentIntent {
+    const rawType = (parsed.type ?? '').trim().toLowerCase()
+    let type = local.type
+    if (rawType === 'found' || rawType.includes('found') || rawType.includes('捡') ||
+      rawType.includes('拾') || rawType.includes('招领')) {
+      type = 'found'
+    } else if (rawType === 'lost' || rawType.includes('lost') || rawType.includes('丢') ||
+      rawType.includes('失')) {
+      type = 'lost'
+    }
+    return {
+      type: type,
+      category: AgentService.pick(IntentAgent.normalizeCategory(parsed.category ?? ''), local.category),
+      color: AgentService.pick(IntentAgent.normalizeColor(parsed.color ?? ''), local.color),
+      location: AgentService.pick((parsed.location ?? '').trim(), local.location),
+      time: AgentService.pick((parsed.time ?? '').trim(), local.time),
+      description: text,
+      imageSummary: (parsed.imageSummary ?? '').trim(),
+      visionUsed: visionUsed,
+      source: 'llm'
     }
   }
 
@@ -215,7 +265,10 @@ export class AgentService {
       const calls: ToolCall[] = response.tool_calls ?? []
 
       if (calls.length === 0) {
-        const assistantMessage: ChatMessage = { role: 'assistant', content: response.content ?? '' }
+        const assistantMessage: ChatMessage = {
+          role: 'assistant',
+          content: LlmClient.messageText(response)
+        }
         if (response.reasoning_content !== undefined) {
           assistantMessage.reasoning_content = response.reasoning_content
         }
@@ -232,7 +285,7 @@ export class AgentService {
         role: 'assistant',
         tool_calls: calls
       }
-      const assistantContent = response.content ?? ''
+      const assistantContent = LlmClient.messageText(response)
       if (assistantContent.length > 0) {
         assistantMessage.content = assistantContent
       }
@@ -323,7 +376,9 @@ export class AgentService {
       color: color,
       location: location,
       time: base.time,
-      description: keyword.length > 0 ? `${base.description} ${keyword}` : base.description,
+      description: AgentService.buildSearchDescription(base, keyword),
+      photoPath: base.photoPath,
+      imageSummary: base.imageSummary,
       contact: '',
       status: 'open',
       createdAt: base.createdAt
@@ -393,10 +448,17 @@ export class AgentService {
       location: match.item.location,
       time: match.item.time,
       description: match.item.description,
+      imageSummary: match.item.imageSummary,
       contact: match.item.contact,
       score: match.score,
       reason: match.reason
     }
+  }
+
+  private static buildSearchDescription(base: LostItem, keyword: string): string {
+    const summary = base.imageSummary.trim()
+    const baseText = summary.length > 0 ? `${base.description} ${summary}` : base.description
+    return keyword.length > 0 ? `${baseText} ${keyword}` : baseText
   }
 
   private static buildMatchPrompt(item: LostItem): string {
@@ -406,6 +468,7 @@ export class AgentService {
       `地点：${item.location.length > 0 ? item.location : '未知'}\n` +
       `时间：${item.time.length > 0 ? item.time : '未知'}\n` +
       `描述：${item.description}\n` +
+      `识图摘要：${item.imageSummary.length > 0 ? item.imageSummary : '无'}\n` +
       '请先调用 search_items 检索候选，再调用 finish 返回最可能匹配的 id 列表和总结。'
   }
 

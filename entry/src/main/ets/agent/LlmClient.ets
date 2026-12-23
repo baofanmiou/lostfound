@@ -85,8 +85,25 @@ export class LlmClient {
     const message = await LlmClient.chat([
       { role: 'user', content: '请只回复“连接正常”四个字。' }
     ])
-    const content = (message.content ?? '').trim()
+    const content = LlmClient.messageText(message).trim()
     return content.length > 0 ? content : '连接成功'
+  }
+
+  static messageText(message: ChatMessage): string {
+    const content = message.content
+    if (content === undefined) {
+      return ''
+    }
+    if (typeof content === 'string') {
+      return content
+    }
+    let text = ''
+    for (const part of content) {
+      if (part.type === 'text' && part.text !== undefined) {
+        text += part.text
+      }
+    }
+    return text
   }
 
   private static preview(text: string): string {

@@ -11,6 +11,8 @@ export class IntentAgent {
       location: IntentAgent.extractLocation(text),
       time: IntentAgent.extractTime(text),
       description: text,
+      imageSummary: '',
+      visionUsed: false,
       source: 'local'
     }
   }

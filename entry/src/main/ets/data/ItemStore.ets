@@ -29,7 +29,7 @@ export class ItemStore {
       if (raw.length > 0) {
         const parsed = JSON.parse(raw) as LostItem[]
         if (Array.isArray(parsed)) {
-          loaded = parsed
+          loaded = parsed.map((item: LostItem) => ItemStore.normalize(item))
         }
       } else {
         loaded = createSeedItems()
@@ -42,6 +42,23 @@ export class ItemStore {
     ItemStore.items = loaded
     AppStorage.setOrCreate<LostItem[]>('items', loaded)
     hilog.info(DOMAIN, TAG, 'loaded %{public}d items', loaded.length)
+  }
+
+  private static normalize(item: LostItem): LostItem {
+    return {
+      id: item.id,
+      type: item.type === 'found' ? 'found' : 'lost',
+      category: item.category ?? '',
+      color: item.color ?? '',
+      location: item.location ?? '',
+      time: item.time ?? '',
+      description: item.description ?? '',
+      photoPath: item.photoPath ?? '',
+      imageSummary: item.imageSummary ?? '',
+      contact: item.contact ?? '',
+      status: item.status === 'closed' ? 'closed' : (item.status === 'matched' ? 'matched' : 'open'),
+      createdAt: item.createdAt ?? Date.now()
+    }
   }
 
   private static async persist(items: LostItem[]): Promise<void> {
@@ -79,7 +96,7 @@ export class ItemStore {
     let updated: LostItem | undefined = undefined
     for (const existing of ItemStore.items) {
       if (existing.id === id) {
-        updated = {
+        const changed: LostItem = {
           id: existing.id,
           type: existing.type,
           category: existing.category,
@@ -87,11 +104,14 @@ export class ItemStore {
           location: existing.location,
           time: existing.time,
           description: existing.description,
+          photoPath: existing.photoPath,
+          imageSummary: existing.imageSummary,
           contact: existing.contact,
           status: status,
           createdAt: existing.createdAt
         }
-        next.push(updated)
+        updated = changed
+        next.push(changed)
       } else {
         next.push(existing)
       }

@@ -5,7 +5,7 @@ import { AgentSource } from '../agent/AgentTypes'
 import { ItemStore } from '../data/ItemStore'
 import { SettingsService } from '../service/SettingsService'
 import { AgentService } from '../agent/AgentService'
-import { NotifyService } from '../service/NotifyService'
+import { PhotoService } from '../service/PhotoService'
 
 interface DetailParams {
   itemId?: string
@@ -82,20 +82,6 @@ struct Detail {
     }
   }
 
-  private async sendNotification(): Promise<void> {
-    const context = this.getUIContext().getHostContext() as common.UIAbilityContext
-    const granted: boolean = await NotifyService.requestPermission(context)
-    if (!granted) {
-      ToastUtil.show(this.getUIContext(), '通知权限未开启，请在系统设置中允许通知')
-      return
-    }
-    const sent: boolean = await NotifyService.sendMatchNotification(
-      '寻物匹配提醒',
-      `找到 ${this.results.length} 条可能匹配，请查看详情`
-    )
-    ToastUtil.show(this.getUIContext(), sent ? '提醒已发送' : '发送失败')
-  }
-
   private async markClosed(): Promise<void> {
     if (this.item === undefined) {
       return
@@ -154,6 +140,14 @@ struct Detail {
         .fontWeight(FontWeight.Medium)
         .width('100%')
 
+      if (item.photoPath.length > 0) {
+        Image(PhotoService.toImageUri(item.photoPath))
+          .width('100%')
+          .height(200)
+          .objectFit(ImageFit.Cover)
+          .borderRadius(10)
+      }
+
       Text(`地点：${item.location.length > 0 ? item.location : '未知'}`)
         .fontSize(14)
         .fontColor(Color.Gray)
@@ -162,6 +156,12 @@ struct Detail {
         .fontSize(14)
         .fontColor(Color.Gray)
         .width('100%')
+      if (item.imageSummary.length > 0) {
+        Text(`AI 识图：${item.imageSummary}`)
+          .fontSize(13)
+          .fontColor('#007DFF')
+          .width('100%')
+      }
       if (item.contact.length > 0) {
         Text(`联系方式：${item.contact}`)
           .fontSize(14)
@@ -193,6 +193,14 @@ struct Detail {
       }
       .width('100%')
 
+      if (result.item.photoPath.length > 0) {
+        Image(PhotoService.toImageUri(result.item.photoPath))
+          .width('100%')
+          .height(140)
+          .objectFit(ImageFit.Cover)
+          .borderRadius(8)
+      }
+
       Text(`${this.itemTime(result.item)} · ${result.item.location.length > 0 ? result.item.location : '未知'}`)
         .fontSize(13)
         .fontColor(Color.Gray)
@@ -201,6 +209,12 @@ struct Detail {
         .fontSize(13)
         .fontColor(Color.Gray)
         .width('100%')
+      if (result.item.imageSummary.length > 0) {
+        Text(`AI 识图：${result.item.imageSummary}`)
+          .fontSize(12)
+          .fontColor('#007DFF')
+          .width('100%')
+      }
       Text(`匹配理由：${result.reason}`)
         .fontSize(12)
         .fontColor('#007DFF')
@@ -346,14 +360,6 @@ struct Detail {
             }
 
             if (this.item.status !== 'closed') {
-              if (this.results.length > 0) {
-                Button('发送匹配提醒')
-                  .width('100%')
-                  .enabled(!this.loading)
-                  .onClick(() => {
-                    this.sendNotification()
-                  })
-              }
               Button('重新匹配')
                 .width('100%')
                 .enabled(!this.loading)

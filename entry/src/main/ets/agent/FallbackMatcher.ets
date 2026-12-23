@@ -39,7 +39,7 @@ export class FallbackMatcher {
         reasons.push('时间接近')
       }
 
-      const text = `${item.category}${item.color}${item.location}${item.description}`
+      const text = `${item.category}${item.color}${item.location}${item.description}${item.imageSummary}`
       let kwHit = 0
       for (const kw of keywords) {
         if (kw.length > 0 && text.includes(kw)) {
@@ -65,7 +65,7 @@ export class FallbackMatcher {
   }
 
   private static extractKeywords(input: LostItem): string[] {
-    const raw = `${input.category}${input.color}${input.location}${input.description}`
+    const raw = `${input.category}${input.color}${input.location}${input.description}${input.imageSummary}`
     const cleaned = raw.replace(/[\s,，。；;、.!?！？:：()（）]/g, '')
     const unique = new Set<string>()
     const keywords: string[] = []

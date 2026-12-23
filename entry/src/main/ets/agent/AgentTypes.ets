@@ -10,6 +10,8 @@ export interface AgentIntent {
   location: string
   time: string
   description: string
+  imageSummary: string
+  visionUsed: boolean
   source: AgentSource
 }
 
@@ -24,9 +26,22 @@ export interface ToolCall {
   function: ToolFunctionCall
 }
 
+export interface ImageUrl {
+  url: string
+  detail?: string
+}
+
+export interface ContentPart {
+  type: string
+  text?: string
+  image_url?: ImageUrl
+}
+
+export type MessageContent = string | ContentPart[]
+
 export interface ChatMessage {
   role: string
-  content?: string
+  content?: MessageContent
   reasoning_content?: string
   tool_calls?: ToolCall[]
   tool_call_id?: string

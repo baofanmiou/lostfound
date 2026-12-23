@@ -9,6 +9,8 @@ export interface LostItem {
   location: string
   time: string
   description: string
+  photoPath: string
+  imageSummary: string
   contact: string
   status: ItemStatus
   createdAt: number
@@ -31,6 +33,8 @@ export function createSeedItems(): LostItem[] {
       location: '图书馆',
       time: '昨天',
       description: '图书馆三楼捡到一把黑色长柄雨伞',
+      photoPath: '',
+      imageSummary: '',
       contact: '图书馆服务台',
       status: 'open',
       createdAt: now - 60 * 60 * 1000
@@ -43,6 +47,8 @@ export function createSeedItems(): LostItem[] {
       location: '食堂',
       time: '今天中午',
       description: '食堂二楼捡到一张蓝色校园卡',
+      photoPath: '',
+      imageSummary: '',
       contact: '食堂服务台',
       status: 'open',
       createdAt: now - 2 * 60 * 60 * 1000
@@ -55,6 +61,8 @@ export function createSeedItems(): LostItem[] {
       location: '教学楼',
       time: '今天上午',
       description: '教学楼 A 座捡到白色充电宝一个',
+      photoPath: '',
+      imageSummary: '',
       contact: '教学楼值班室',
       status: 'open',
       createdAt: now - 3 * 60 * 60 * 1000
@@ -67,6 +75,8 @@ export function createSeedItems(): LostItem[] {
       location: '小区门口',
       time: '昨天晚上',
       description: '小区门口丢了一串银色钥匙，挂着小熊挂件',
+      photoPath: '',
+      imageSummary: '',
       contact: '失主：138****1234',
       status: 'open',
       createdAt: now - 4 * 60 * 60 * 1000
@@ -79,6 +89,8 @@ export function createSeedItems(): LostItem[] {
       location: '体育馆',
       time: '今天下午',
       description: '体育馆看台丢了黑色无线耳机充电盒',
+      photoPath: '',
+      imageSummary: '',
       contact: '失主：139****5678',
       status: 'open',
       createdAt: now - 5 * 60 * 60 * 1000

@@ -37,6 +37,9 @@ export class SettingsService {
       if (model.trim().length === 0) {
         model = Constants.LLM_MODEL
       }
+      if (model === 'deepseek-chat' || model === 'deepseek-reasoner') {
+        model = Constants.LLM_MODEL
+      }
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'load settings failed: %{public}s', JSON.stringify(err))
     }
