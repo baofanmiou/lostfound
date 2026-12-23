@@ -1,0 +1,68 @@
+import { LostItem, MatchResult } from '../model/LostItem'
+
+export class FallbackMatcher {
+  static match(input: LostItem, pool: LostItem[]): MatchResult[] {
+    const results: MatchResult[] = []
+    const keywords = FallbackMatcher.extractKeywords(input)
+
+    for (const item of pool) {
+      if (item.id === input.id) {
+        continue
+      }
+      if (item.type === input.type) {
+        continue
+      }
+
+      let score = 0
+      const reasons: string[] = []
+
+      if (input.category && item.category && input.category === item.category) {
+        score += 40
+        reasons.push('类别一致')
+      }
+      if (input.color && item.color && input.color === item.color) {
+        score += 20
+        reasons.push('颜色一致')
+      }
+      if (input.location && item.location && item.location.includes(input.location)) {
+        score += 20
+        reasons.push('地点相关')
+      }
+      if (input.time && item.time && input.time === item.time) {
+        score += 10
+        reasons.push('时间接近')
+      }
+
+      const text = `${item.category}${item.color}${item.location}${item.description}`
+      let kwHit = 0
+      for (const kw of keywords) {
+        if (kw.length > 0 && text.includes(kw)) {
+          kwHit++
+        }
+      }
+      if (kwHit > 0) {
+        score += Math.min(kwHit * 5, 20)
+        reasons.push('关键词命中')
+      }
+
+      if (score > 0) {
+        results.push({
+          item: item,
+          score: score,
+          reason: reasons.join('、')
+        })
+      }
+    }
+
+    results.sort((a, b) => b.score - a.score)
+    return results.slice(0, 10)
+  }
+
+  private static extractKeywords(input: LostItem): string[] {
+    const raw = `${input.category} ${input.color} ${input.location} ${input.description}`
+    return raw
+      .split(/[\s,，。；;、]+/)
+      .map(s => s.trim())
+      .filter(s => s.length >= 2)
+  }
+}
