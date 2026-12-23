@@ -2,15 +2,31 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "module description"
+      "value": "寻物"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "description"
+      "value": "校园失物招领"
     },
     {
       "name": "EntryAbility_label",
       "value": "寻物"
+    },
+    {
+      "name": "publish_display_name",
+      "value": "快速发布"
+    },
+    {
+      "name": "publish_desc",
+      "value": "点击卡片快速发布寻物或招领信息"
+    },
+    {
+      "name": "PublishFormAbility_label",
+      "value": "快速发布"
+    },
+    {
+      "name": "PublishFormAbility_desc",
+      "value": "寻物快速发布卡片"
     }
   ]
 }

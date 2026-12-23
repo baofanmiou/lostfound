@@ -44,6 +44,19 @@
             "resource": "$profile:backup_config"
           }
         ],
+      },
+      {
+        "name": "PublishFormAbility",
+        "srcEntry": "./ets/formability/PublishFormAbility.ets",
+        "label": "$string:PublishFormAbility_label",
+        "description": "$string:PublishFormAbility_desc",
+        "type": "form",
+        "metadata": [
+          {
+            "name": "ohos.extension.form",
+            "resource": "$profile:form_config"
+          }
+        ]
       }
     ],
     "requestPermissions": [
