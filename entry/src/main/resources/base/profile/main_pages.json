@@ -2,6 +2,7 @@
   "src": [
     "pages/Index",
     "pages/Publish",
-    "pages/Detail"
+    "pages/Detail",
+    "pages/Settings"
   ]
 }
