@@ -6,9 +6,12 @@ import { PhotoService } from '../service/PhotoService'
 @Entry
 @Component
 struct Index {
-  @StorageLink('items') items: LostItem[] = []
+  @StorageLink('items') @Watch('onItemsChanged') items: LostItem[] = []
   @State filter: string = 'all'
   @State ready: boolean = false
+  @State foundCount: number = 0
+  @State lostCount: number = 0
+  @State mineCount: number = 0
 
   aboutToAppear(): void {
     this.load()
@@ -17,7 +20,18 @@ struct Index {
   private async load(): Promise<void> {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext
     await ItemStore.init(context)
+    this.refreshCounts()
     this.ready = true
+  }
+
+  onItemsChanged(propName: string): void {
+    this.refreshCounts()
+  }
+
+  private refreshCounts(): void {
+    this.foundCount = this.items.filter(item => item.type === 'found' && item.status === 'open').length
+    this.lostCount = this.items.filter(item => item.type === 'lost' && item.status === 'open').length
+    this.mineCount = this.items.filter(item => item.mine).length
   }
 
   private visibleItems(): LostItem[] {
@@ -34,18 +48,6 @@ struct Index {
       return b.createdAt - a.createdAt
     })
     return filtered
-  }
-
-  private countOpenFound(): number {
-    return this.items.filter(item => item.type === 'found' && item.status === 'open').length
-  }
-
-  private countOpenLost(): number {
-    return this.items.filter(item => item.type === 'lost' && item.status === 'open').length
-  }
-
-  private countMine(): number {
-    return this.items.filter(item => item.mine).length
   }
 
   private itemTitle(item: LostItem): string {
@@ -80,24 +82,6 @@ struct Index {
     .onClick(() => {
       this.filter = value
     })
-  }
-
-  @Builder
-  StatCard(label: string, count: number, accent: Resource, soft: Resource) {
-    Column({ space: 2 }) {
-      Text(`${count}`)
-        .fontSize($r('app.float.font_page_title'))
-        .fontWeight(FontWeight.Bold)
-        .fontColor(accent)
-      Text(label)
-        .fontSize($r('app.float.font_caption'))
-        .fontColor($r('app.color.text_secondary'))
-    }
-    .layoutWeight(1)
-    .padding({ top: 10, bottom: 10, left: 12, right: 12 })
-    .backgroundColor(soft)
-    .borderRadius($r('app.float.radius_button'))
-    .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -316,9 +300,50 @@ struct Index {
         .padding({ left: 20, right: 20, top: 18, bottom: 12 })
 
         Row({ space: 8 }) {
-          this.StatCard('待招领', this.countOpenFound(), $r('app.color.found'), $r('app.color.found_soft'))
-          this.StatCard('待寻物', this.countOpenLost(), $r('app.color.lost'), $r('app.color.lost_soft'))
-          this.StatCard('我的发布', this.countMine(), $r('app.color.brand'), $r('app.color.brand_soft'))
+          Column({ space: 2 }) {
+            Text(`${this.foundCount}`)
+              .fontSize($r('app.float.font_page_title'))
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.found'))
+            Text('待招领')
+              .fontSize($r('app.float.font_caption'))
+              .fontColor($r('app.color.text_secondary'))
+          }
+          .layoutWeight(1)
+          .padding({ top: 10, bottom: 10, left: 12, right: 12 })
+          .backgroundColor($r('app.color.found_soft'))
+          .borderRadius($r('app.float.radius_button'))
+          .alignItems(HorizontalAlign.Start)
+
+          Column({ space: 2 }) {
+            Text(`${this.lostCount}`)
+              .fontSize($r('app.float.font_page_title'))
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.lost'))
+            Text('待寻物')
+              .fontSize($r('app.float.font_caption'))
+              .fontColor($r('app.color.text_secondary'))
+          }
+          .layoutWeight(1)
+          .padding({ top: 10, bottom: 10, left: 12, right: 12 })
+          .backgroundColor($r('app.color.lost_soft'))
+          .borderRadius($r('app.float.radius_button'))
+          .alignItems(HorizontalAlign.Start)
+
+          Column({ space: 2 }) {
+            Text(`${this.mineCount}`)
+              .fontSize($r('app.float.font_page_title'))
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.brand'))
+            Text('我的发布')
+              .fontSize($r('app.float.font_caption'))
+              .fontColor($r('app.color.text_secondary'))
+          }
+          .layoutWeight(1)
+          .padding({ top: 10, bottom: 10, left: 12, right: 12 })
+          .backgroundColor($r('app.color.brand_soft'))
+          .borderRadius($r('app.float.radius_button'))
+          .alignItems(HorizontalAlign.Start)
         }
         .width('100%')
         .padding({ left: 20, right: 20, bottom: 14 })
