@@ -17,6 +17,13 @@ struct Index {
     this.load()
   }
 
+  onPageShow(): void {
+    if (AppStorage.get<boolean>('pendingPublish') === true) {
+      AppStorage.setOrCreate<boolean>('pendingPublish', false)
+      this.getUIContext().getRouter().pushUrl({ url: 'pages/Publish' })
+    }
+  }
+
   private async load(): Promise<void> {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext
     await ItemStore.init(context)

@@ -8,11 +8,10 @@ const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
   private windowStage: window.WindowStage | undefined = undefined;
-  private pendingPublish: boolean = false;
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
-    this.pendingPublish = EntryAbility.isPublishWant(want);
+    AppStorage.setOrCreate<boolean>('pendingPublish', EntryAbility.isPublishWant(want));
     ItemStore.init(this.context).catch((err: Error) => {
       hilog.error(DOMAIN, 'testTag', 'init item store failed: %{public}s', err.message);
     });
@@ -42,10 +41,6 @@ export default class EntryAbility extends UIAbility {
         return;
       }
       hilog.info(DOMAIN, 'testTag', 'Succeeded in loading the content.');
-      if (this.pendingPublish) {
-        this.pendingPublish = false;
-        this.openPublishPage();
-      }
     });
 
     try {
