@@ -11,3 +11,8 @@
 **/.test
 /.appanalyzer
 .DS_Store
+.sign/
+*.p12
+*.cer
+*.p7b
+*.csr
